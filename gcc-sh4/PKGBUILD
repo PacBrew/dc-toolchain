@@ -1,12 +1,33 @@
 # Maintainer: cpasjuste <cpasjuste@gmail.com>
 # Credits: https://github.com/KallistiOS/KallistiOS
 
-_koscommit=c84b74b52c9240cd02fe52d5f92d4d256d85ce69
-_binutilsver=2.40
-_newlibver=4.3.0.20230120
+_koscommit=6b434252a65aae9683d9cddf75c4374e9b3789f2
+_binutilsver=2.45
+_newlibver=4.5.0.20241231
+_gccver=15.2.0
+
+_cpu_configure_args="\
+  --with-multilib-list=m4-single,m4-single-only \
+  --with-endian=little \
+  --with-cpu=m4-single-only"
+
+_binutils_extra_configure_args="\
+  --disable-nls"
+
+_newlib_extra_configure_args="\
+  --enable-newlib-io-c99-formats"
+
+_gcc_pass1_configure_args="\
+  --enable-languages=c,jit \
+  --disable-nls \
+  --enable-host-shared"
+
+_gcc_pass2_configure_args="\
+  --enable-languages=c,c++ \
+  --disable-nls"
 
 pkgname=dc-gcc-sh4
-pkgver=12.2.0
+pkgver=$_gccver
 pkgrel=1
 pkgdesc='gcc (sh4) for the sega dreamcast'
 arch=('any')
@@ -17,17 +38,19 @@ source=(
   "https://mirror.cyberbits.eu/gnu/binutils/binutils-$_binutilsver.tar.bz2"
   "https://mirror.cyberbits.eu/gnu/gcc/gcc-$pkgver/gcc-$pkgver.tar.xz"
   "https://sourceware.org/ftp/newlib/newlib-$_newlibver.tar.gz"
-  "https://github.com/KallistiOS/KallistiOS/raw/$_koscommit/utils/dc-chain/patches/gcc-$pkgver-kos.diff"
-  "https://github.com/KallistiOS/KallistiOS/raw/$_koscommit/utils/dc-chain/patches/newlib-$_newlibver-kos.diff"
+  "https://github.com/KallistiOS/KallistiOS/raw/$_koscommit/utils/dc-chain/patches/targets/gcc-$pkgver-kos.diff"
+  "https://github.com/KallistiOS/KallistiOS/raw/$_koscommit/utils/dc-chain/patches/targets/newlib-$_newlibver-kos.diff"
   "https://github.com/KallistiOS/KallistiOS/archive/$_koscommit.tar.gz"
+  "https://github.com/DC-SWAT/DreamShell/raw/acca669b093b7366725c166a1d12438e98d5de0e/sdk/toolchain/patches/newlib-4.5.0.20241231-fastmem.diff"
 )
 sha256sums=(
-  'f8298eb153a4b37d112e945aa5cb2850040bcf26a3ea65b5a715c83afe05e48a'
-  'e549cf9cf3594a00e27b6589d4322d70e0720cdd213f39beb4181e06926230ff'
-  '83a62a99af59e38eb9b0c58ed092ee24d700fff43a22c03e433955113ef35150'
-  'e49ab55961741751ac8f4b0e766414efe71c24ab3c84971b8fd7532f3d98c655'
-  'd0c3ccd8cd08f2f29e0fe833ff00016a2a0107e8ada312c843501f2fdb7d05db'
-  '802e95acfad50e7c6419814248dbe2a718b784c5182d43b426d545f08f739dfc'
+  '1393f90db70c2ebd785fb434d6127f8888c559d5eeb9c006c354b203bab3473e'
+  '438fd996826b0c82485a29da03a72d71d6e3541a83ec702df4271f6fe025d24e'
+  '33f12605e0054965996c25c1382b3e463b0af91799001f5bb8c0630f2ec8c852'
+  'f323a881bcf89f769066cf65a4f2cf01142cba888b2a6b1de9e4260d3f36a191'
+  '3c99778952c70b6de222eb229458d11f56fa3ba093b5910308698ad6f98240ce'
+  '4ac9e30a7770b5dbe38d54dbcb6f597d5dffc0adb0e82c4e55496bfccbd2ca9c'
+  '7e7522941b2899220ab332309f7c37b2abf42582e354658f1d7ee15cb68e3641'
 )
 groups=('dc-toolchain')
 
@@ -35,10 +58,25 @@ prepare() {
   # apply kos gcc patch
   cd $srcdir/gcc-$pkgver
   patch -p1 < $srcdir/gcc-$pkgver-kos.diff
-  
+
   # apply kos newlib patch
   cd $srcdir/newlib-$_newlibver
   patch -p1 < $srcdir/newlib-$_newlibver-kos.diff
+
+  # apply dc-swat newlib patch
+  # https://github.com/DC-SWAT/DreamShell/blob/acca669b093b7366725c166a1d12438e98d5de0e/sdk/toolchain/patches/newlib-4.5.0.20241231-fastmem.diff
+  cd $srcdir/newlib-$_newlibver
+  patch -p1 < $srcdir/newlib-$_newlibver-fastmem.diff
+
+  # gcc-fixup
+  # https://github.com/KallistiOS/KallistiOS/blob/64abcfd7d41378f940529885c74f2526065a1006/utils/dc-chain/scripts/patch.mk#L29
+  cp $srcdir/KallistiOS-$_koscommit/utils/dc-chain/patches/gcc/gthr-kos.h $srcdir/gcc-$pkgver/libgcc/gthr-kos.h
+  cp $srcdir/KallistiOS-$_koscommit/utils/dc-chain/patches/gcc/fake-kos.c $srcdir/gcc-$pkgver/libgcc/config/fake-kos.c
+
+  # newlib-fixup
+  # https://github.com/KallistiOS/KallistiOS/blob/64abcfd7d41378f940529885c74f2526065a1006/utils/dc-chain/scripts/patch.mk#L36
+  mkdir -p $srcdir/newlib-$_newlibver/newlib/libc/machine/dreamcast/sys
+  cp $srcdir/KallistiOS-$_koscommit/include/sys/lock.h $srcdir/newlib-$_newlibver/newlib/libc/machine/dreamcast/sys/lock.h
 }
 
 build() {
@@ -46,29 +84,30 @@ build() {
   cd $srcdir/binutils-$_binutilsver
   mkdir -p build && cd build
   ../configure \
-    --prefix=$srcdir/host/sh-elf \
     --target=sh-elf \
+    --prefix=$srcdir/host/sh-elf \
+    --disable-werror \
     --quiet \
-    --disable-werror
+    $_binutils_extra_configure_args
   make $MAKEFLAGS
   make install
-  
-  # sh4-gcc-pass1 (temp gcc for newlib build)
+
+  # sh4-gcc-pass1
+  # https://github.com/KallistiOS/KallistiOS/blob/master/utils/dc-chain/scripts/gcc-pass1.mk
   cd $srcdir/gcc-$pkgver
   ./contrib/download_prerequisites
   mkdir -p build && cd build
   ../configure \
-    --prefix=$srcdir/host/sh-elf \
     --target=sh-elf \
+    --prefix=$srcdir/host/sh-elf \
+    --with-gnu-as \
+    --with-gnu-ld \
     --without-headers \
     --with-newlib \
-    --enable-languages=c \
     --disable-libssp \
-    --disable-tls \
     --enable-checking=release \
-    --with-multilib-list=m4-single-only \
-    --with-endian=little \
-    --with-cpu=m4-single-only
+    $_cpu_configure_args \
+    $_gcc_pass1_configure_args
   make $MAKEFLAGS
   make install
 
@@ -77,54 +116,49 @@ build() {
   cd $srcdir/newlib-$_newlibver
   mkdir -p build && cd build
   ../configure \
-    --prefix=$srcdir/host/sh-elf \
+    --disable-newlib-supplied-syscalls \
     --target=sh-elf \
-    --with-multilib-lle \
-    --with-cpu=m4-single-only \
+    --prefix=$srcdir/host/sh-elf \
+    $_cpu_configure_args \
+    $_newlib_extra_configure_args \
     CC_FOR_TARGET=sh-elf-gcc
   make --quiet $MAKEFLAGS
   make install
   
-  # sh4-newlib-fixup
-  ln -nsf $srcdir/KallistiOS-$_koscommit/include/pthread.h $srcdir/host/sh-elf/sh-elf/include
-	ln -nsf $srcdir/KallistiOS-$_koscommit/include/sys/_pthread.h $srcdir/host/sh-elf/sh-elf/include/sys
-	ln -nsf $srcdir/KallistiOS-$_koscommit/include/sys/sched.h $srcdir/host/sh-elf/sh-elf/include/sys
-	ln -nsf $srcdir/KallistiOS-$_koscommit/include/kos $srcdir/host/sh-elf/sh-elf/include
-	ln -nsf $srcdir/KallistiOS-$_koscommit/kernel/arch/dreamcast/include/arch $srcdir/host/sh-elf/sh-elf/include
-	ln -nsf $srcdir/KallistiOS-$_koscommit/kernel/arch/dreamcast/include/dc $srcdir/host/sh-elf/sh-elf/include
-  
+  # sh4-newlib-fixup
+  # https://github.com/KallistiOS/KallistiOS/blob/64abcfd7d41378f940529885c74f2526065a1006/utils/dc-chain/scripts/newlib.mk#L24
+  cp $srcdir/KallistiOS-$_koscommit/include/pthread.h $srcdir/host/sh-elf/sh-elf/include
+  cp $srcdir/KallistiOS-$_koscommit/include/sys/_pthreadtypes.h $srcdir/host/sh-elf/sh-elf/include/sys
+  cp $srcdir/KallistiOS-$_koscommit/include/sys/_pthread.h $srcdir/host/sh-elf/sh-elf/include/sys
+  ln -nsf $srcdir/KallistiOS-$_koscommit/include/kos $srcdir/host/sh-elf/sh-elf/include
+  ln -nsf $srcdir/KallistiOS-$_koscommit/kernel/arch/dreamcast/include/arch $srcdir/host/sh-elf/sh-elf/include
+
   # sh4-gcc-pass2
   cd $srcdir/gcc-$pkgver
   rm -rf build && mkdir build && cd build
   ../configure \
-    --prefix=$srcdir/host/sh-elf \
     --target=sh-elf \
-    --without-headers \
+    --prefix=$srcdir/host/sh-elf \
+    --with-gnu-as \
+    --with-gnu-ld \
     --with-newlib \
     --disable-libssp \
-    --disable-tls \
     --enable-threads=kos \
-    --enable-languages=c,c++ \
     --enable-checking=release \
-    --with-multilib-list=m4-single-only \
-    --with-endian=little \
-    --with-cpu=m4-single-only
+    $_cpu_configure_args \
+    $_gcc_pass2_configure_args
   make $MAKEFLAGS
   make install
-  
+
   # sh4-newlib-fixup (cleanup)
-  rm -f $srcdir/host/sh-elf/sh-elf/include/pthread.h
-  rm -f $srcdir/host/sh-elf/sh-elf/include/sys/_pthread.h
-  rm -f $srcdir/host/sh-elf/sh-elf/include/sys/sched.h
   rm -f $srcdir/host/sh-elf/sh-elf/include/kos
   rm -f $srcdir/host/sh-elf/sh-elf/include/arch
-  rm -f $srcdir/host/sh-elf/sh-elf/include/dc
 }
 
 package() {
   # fix prefix
   find ${srcdir}/host -type f -exec grep -I -q . {} \; -print | xargs sed -i "s|${srcdir}|/opt/pacbrew/dc|g"
-  
+
   # "install"
   install -d $pkgdir/opt/pacbrew/dc
   mv ${srcdir}/host $pkgdir/opt/pacbrew/dc

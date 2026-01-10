@@ -18,7 +18,12 @@ export AR="${KOS_AR}"
 export NM="${DC_HOST}/bin/sh-elf-nm"
 export RANLIB="${KOS_RANLIB}"
 export STRIP="${KOS_STRIP}"
-export CFLAGS="${CFLAGS} -I${DC_SYSROOT}/usr/include ${KOS_CFLAGS} -D__unix__ -D__DREAMCAST__"
+export CFLAGS="${CFLAGS} -I${DC_SYSROOT}/usr/include ${KOS_CFLAGS} -D__unix__"
+if [ x${KOS_SUBARCH} = xnaomi ]; then
+	export CFLAGS="${CFLAGS} -D__NAOMI__"
+else
+	export CFLAGS="${CFLAGS} -D__DREAMCAST__"
+fi
 #export CPPFLAGS="${CFLAGS} ${KOS_CPPFLAGS}"
 export CPPFLAGS="${CFLAGS}"
 export CXXFLAGS="${CXXFLAGS} ${CFLAGS} ${KOS_CPPFLAGS}"

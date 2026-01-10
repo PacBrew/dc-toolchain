@@ -42,7 +42,7 @@ set(CMAKE_NM "${DC_TOOLS_COMPILER_PREFIX}nm" CACHE PATH "")
 set(CMAKE_STRIP "${DC_TOOLS_COMPILER_PREFIX}strip" CACHE PATH "")
 set(CMAKE_OBJCOPY "${DC_TOOLS_COMPILER_PREFIX}objcopy" CACHE FILEPATH "")
 
-set(DC_COMMON_CFLAGS "-D__DREAMCAST__ -D_arch_dreamcast -D_arch_sub_pristine -Wall -g -ml -m4-single-only -ffunction-sections -fdata-sections -fomit-frame-pointer -fno-builtin")
+set(DC_COMMON_CFLAGS "-D__DREAMCAST__ -D_arch_dreamcast -D_arch_sub_pristine -Wall -g -m4-single-only -ml -mfsrra -mfsca -ffunction-sections -fdata-sections -matomic-model=soft-gusa -ftls-model=local-exec")
 set(DC_COMMON_INCS "-I${KOS_BASE}/include -I${KOS_BASE}/kernel/arch/dreamcast/include -I${KOS_BASE}/addons/include -I${DC_SYSROOT}/usr/include")
 set(DC_COMMON_LDFLAGS "-L${KOS_BASE}/lib/dreamcast -L${KOS_BASE}/addons/lib/dreamcast -L${DC_SYSROOT}/usr/lib")
 set(DC_KOS_LIBS "-Wl,--start-group -lstdc++ -lc -lgcc -Wl,--end-group -lm")
@@ -52,7 +52,7 @@ set(CMAKE_C_FLAGS_INIT "${CMAKE_C_FLAGS_INIT} ${CMAKE_ASM_FLAGS_INIT} ${DC_COMMO
 set(CMAKE_CXX_FLAGS_INIT "${CMAKE_CXX_FLAGS_INIT} ${CMAKE_C_FLAGS_INIT} ${DC_COMMON_CFLAGS} ${DC_COMMON_INCS} -fno-operator-names -fno-rtti -fno-exceptions")
 set(CMAKE_C_STANDARD_LIBRARIES "${CMAKE_C_STANDARD_LIBRARIES} ${DC_KOS_LIBS}")
 set(CMAKE_CXX_STANDARD_LIBRARIES "${CMAKE_CXX_STANDARD_LIBRARIES} ${DC_KOS_LIBS}")
-set(CMAKE_EXE_LINKER_FLAGS_INIT "${DC_COMMON_LDFLAGS} ${DC_KOS_LIBS} -ml -m4-single-only -Wl,-Ttext=0x8c010000 -Wl,--gc-sections -T${KOS_BASE}/utils/ldscripts/shlelf.xc ${DC_KOS_LIBS}")
+set(CMAKE_EXE_LINKER_FLAGS_INIT "${DC_COMMON_LDFLAGS} ${DC_KOS_LIBS} -m4-single-only -ml -Wl,--gc-sections -T${KOS_BASE}/utils/ldscripts/shlelf.xc -nostdlib ${DC_KOS_LIBS}")
 
 set_property(DIRECTORY PROPERTY TARGET_SUPPORTS_SHARED_LIBS FALSE)
 

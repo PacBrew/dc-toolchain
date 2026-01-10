@@ -1,31 +1,22 @@
 # Maintainer: cpasjuste <cpasjuste@gmail.com>
 
-_koscommit=c84b74b52c9240cd02fe52d5f92d4d256d85ce69
-_dscommit=831f9875f8fca5f86735f675b73bc4294fde286c
+_koscommit=6b434252a65aae9683d9cddf75c4374e9b3789f2
 
 pkgname=dc-kos
-pkgver=2
+pkgver=3
 pkgrel=1
-pkgdesc='KOS is an unofficial development environment for the SEGA Dreamcast game console (with DreamShell patches).'
+pkgdesc='KOS is an unofficial development environment for the SEGA Dreamcast game console.'
 arch=('any')
 url='https://github.com/KallistiOS/KallistiOS'
 license=('MIT')
 options=(!strip libtool)
 source=(
   "https://github.com/KallistiOS/KallistiOS/archive/$_koscommit.tar.gz"
-  "https://github.com/DC-SWAT/DreamShell/raw/$_dscommit/sdk/toolchain/patches/kos.diff"
 )
 sha256sums=(
-  '802e95acfad50e7c6419814248dbe2a718b784c5182d43b426d545f08f739dfc'
-  '4d3ae1f8f03ca74a473d92ea7eda14f43cdcd0b084ccfdcc990e84885b455dd8'
+  '4ac9e30a7770b5dbe38d54dbcb6f597d5dffc0adb0e82c4e55496bfccbd2ca9c'
 )
 depends=('dc-environment')
-
-prepare() {
-  # apply ds patch
-  cd $srcdir/KallistiOS-$_koscommit
-  patch -p1 < $srcdir/kos.diff
-}
 
 build() {
   cd $srcdir/KallistiOS-$_koscommit
@@ -45,8 +36,9 @@ build() {
 
 package() {
   # cleanup
-  find $srcdir/KallistiOS-$_koscommit -type f -name "*.o" -exec rm -f {} \;
-  
+  find "$srcdir/KallistiOS-$_koscommit" \
+    -type f -name "*.o" ! -name "_kos_startup.o" -delete
+
   # fix prefix
   find $srcdir/KallistiOS-$_koscommit -type f -exec grep -I -q . {} \; -print | xargs sed -i "s|${srcdir}|/opt/pacbrew/dc|g"
   sed -i "s|/usr/local/dc-new/sh-elf/sh-elf/lib|/opt/pacbrew/dc/host/sh-elf/sh-elf/lib|g" $srcdir/KallistiOS-$_koscommit/utils/ldscripts/shlelf.xc

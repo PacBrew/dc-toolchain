@@ -1,9 +1,11 @@
 if [ -z "${KOS_BASE}" ]; then
     export KOS_BASE="${DC_SYSROOT}/kos"
 fi
+if [ -z "${KOS_SUBARCH}" ]; then
+    export KOS_SUBARCH="pristine"
+fi
 #export KOS_PORTS="${DC_SYSROOT}/kos-ports"
 export KOS_ARCH="dreamcast"
-export KOS_SUBARCH="pristine"
 export KOS_MAKE="make"
 export KOS_LOADER="dc-tool -x"
 export KOS_GENROMFS="${KOS_BASE}/utils/genromfs/genromfs"
