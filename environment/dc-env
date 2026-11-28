@@ -18,19 +18,22 @@ export DC_PREFIX_SHARE=${DC_PREFIX}/share
 . ${DC_HOME}/environ.sh
 
 # setup PacBrew
+# use kos compiler wrappers: they add kos flags (KOS_CFLAGS, KOS_LDFLAGS, ld script, KOS_LIBS)
+# by themselves, so CFLAGS/LDFLAGS only hold PacBrew extras and don't duplicate kos flags
+# when used by cmake (kos toolchain), autotools or plain makefiles
 export DC_EXTRA_CFLAGS="-D__unix__"
 export AS="${KOS_AS}"
-export CC="${KOS_CC}"
-export CXX="${KOS_CCPLUS}"
+export CC="${KOS_BASE}/utils/build_wrappers/kos-cc"
+export CXX="${KOS_BASE}/utils/build_wrappers/kos-c++"
 export LD="${KOS_LD}"
 export AR="${KOS_AR}"
 export NM="${DC_HOST}/bin/sh-elf-nm"
 export RANLIB="${KOS_RANLIB}"
 export STRIP="${KOS_STRIP}"
-export CFLAGS="${KOS_CFLAGS} ${DC_EXTRA_CFLAGS}"
-export CPPFLAGS="${CFLAGS}"
-export CXXFLAGS="${CFLAGS} ${KOS_CPPFLAGS}"
-export LDFLAGS="${KOS_LDFLAGS} ${KOS_LIBS}"
+export CFLAGS="${DC_EXTRA_CFLAGS}"
+export CPPFLAGS=""
+export CXXFLAGS="${DC_EXTRA_CFLAGS}"
+export LDFLAGS=""
 
 # pkg config setup
 export PKG_CONFIG_DIR=
