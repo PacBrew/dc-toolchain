@@ -1,37 +1,33 @@
 # Maintainer: cpasjuste <cpasjuste@gmail.com>
 
-_koscommit=6b434252a65aae9683d9cddf75c4374e9b3789f2
+_koscommit=9926b70aeafc8398675caef98813f10d15d8a329
 
 pkgname=dc-kos
-pkgver=3
+pkgver=4
 pkgrel=1
 pkgdesc='KOS is an unofficial development environment for the SEGA Dreamcast game console.'
 arch=('any')
 url='https://github.com/KallistiOS/KallistiOS'
 license=('MIT')
-options=(!strip libtool)
+# !buildflags: don't leak makepkg host flags into kos host utils
+options=(!strip libtool !buildflags)
 source=(
   "https://github.com/KallistiOS/KallistiOS/archive/$_koscommit.tar.gz"
 )
 sha256sums=(
-  '4ac9e30a7770b5dbe38d54dbcb6f597d5dffc0adb0e82c4e55496bfccbd2ca9c'
+  '54b6279a8ccef1edc0857a1f311aca9d4ce0c7f5848c2e840bc5090316ede2a6'
 )
 depends=('dc-environment')
+makedepends=('libpng' 'libjpeg-turbo')
 
 build() {
   cd $srcdir/KallistiOS-$_koscommit
 
-  # use source dir for building
+  # use source dir for building, with kos own environment
   export KOS_BASE="$srcdir/KallistiOS-$_koscommit"
-  
-  # setup PacBrew toolchain
-  source /opt/pacbrew/dc/dc-env
-  
-  # reset PacBrew defines for kos build
-  AS="as" CC="gcc" CXX="g++" CPP="cpp" \
-    LD="ld" AR="ar" NM="nm" RANLIB="ranlib" STRIP="strip" \
-    CFLAGS="" CPPFLAGS="" CXXFLAGS="" LDFLAGS="" \
-    make $MAKEFLAGS
+  source /opt/pacbrew/dc/environ.sh
+
+  make $MAKEFLAGS
 }
 
 package() {
@@ -40,11 +36,10 @@ package() {
     -type f -name "*.o" ! -name "_kos_startup.o" -delete
 
   # fix prefix
-  find $srcdir/KallistiOS-$_koscommit -type f -exec grep -I -q . {} \; -print | xargs sed -i "s|${srcdir}|/opt/pacbrew/dc|g"
-  sed -i "s|/usr/local/dc-new/sh-elf/sh-elf/lib|/opt/pacbrew/dc/host/sh-elf/sh-elf/lib|g" $srcdir/KallistiOS-$_koscommit/utils/ldscripts/shlelf.xc
+  find $srcdir/KallistiOS-$_koscommit -type f -exec grep -I -q . {} \; -print | \
+    xargs sed -i "s|${srcdir}/KallistiOS-$_koscommit|/opt/pacbrew/dc/target/sh-elf/kos|g"
 
   # install
   install -d $pkgdir/opt/pacbrew/dc/target/sh-elf
   mv $srcdir/KallistiOS-$_koscommit $pkgdir/opt/pacbrew/dc/target/sh-elf/kos
 }
-

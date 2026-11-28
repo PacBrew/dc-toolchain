@@ -2,10 +2,10 @@
 
 pkgname=dc-cmake
 pkgver=1
-pkgrel=3
+pkgrel=4
 arch=(any)
 pkgdesc="dreamcast cmake wrapper"
-depends=('dc-pkg-config')
+depends=('dc-kos' 'dc-pkg-config')
 license=("GPL")
 url='https://github.com/PacBrew'
 source=("dc-cmake" "dc-toolchain.cmake")

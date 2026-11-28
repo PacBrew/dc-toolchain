@@ -1,8 +1,27 @@
 #!/usr/bin/env bash
 set -e
 
-# clear LDFLAGS to prevent duplicate ld script linkage (shlelf.xc)
-export LDFLAGS=""
+if [ -z "${KOS_BASE}" ] || [ -z "${DC_PREFIX}" ]; then
+  source /opt/pacbrew/dc/dc-env
+fi
 
-exec cmake -DCMAKE_TOOLCHAIN_FILE=/opt/pacbrew/dc/target/sh-elf/usr/lib/cmake/dc-toolchain.cmake "$@"
+# kos-cc/kos-c++ (used by kos cmake toolchain) already add kos flags,
+# remove them from PacBrew flags to prevent duplicates (ld script linked twice, ...)
+# but keep any extra flags added by the caller
+# strip_flags VAR FLAGS: remove FLAGS string from VAR (if FLAGS is not blank)
+strip_flags() {
+  [[ -n "${2// /}" ]] || return 0
+  export "$1"="${!1//"$2"/}"
+}
 
+strip_flags CFLAGS "${KOS_CFLAGS}"
+strip_flags CXXFLAGS "${KOS_CFLAGS}"
+strip_flags CXXFLAGS "${KOS_CPPFLAGS}"
+strip_flags CPPFLAGS "${KOS_CFLAGS}"
+strip_flags LDFLAGS "${KOS_LDFLAGS}"
+strip_flags LDFLAGS "${KOS_LIBS}"
+
+exec cmake \
+  -DCMAKE_TOOLCHAIN_FILE=${DC_PREFIX_LIB}/cmake/dc-toolchain.cmake \
+  -DCMAKE_INSTALL_PREFIX=${DC_PREFIX} \
+  "$@"

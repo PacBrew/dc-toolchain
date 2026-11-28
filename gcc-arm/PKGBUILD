@@ -1,63 +1,147 @@
 # Maintainer: cpasjuste <cpasjuste@gmail.com>
 # Credits: https://github.com/KallistiOS/KallistiOS
 
-_binutilsver=2.34
+# https://github.com/KallistiOS/KallistiOS/blob/master/utils/kos-chain/profiles/aica/stable.mk
+_koscommit=9926b70aeafc8398675caef98813f10d15d8a329
+_binutilsver=2.47
+_newlibver=4.6.0.20260123
+_gccver=8.5.0
+
+_cpu_configure_args="\
+  --with-arch=armv4 \
+  --with-mode=arm \
+  --disable-multilib"
 
 pkgname=dc-gcc-arm
-pkgver=8.4.0
+pkgver=$_gccver
 pkgrel=1
-pkgdesc='gcc for sega dreamcast'
+pkgdesc='gcc (arm) for the sega dreamcast aica sound processor'
 arch=('any')
 url='https://mirror.cyberbits.eu/gnu/gcc/'
 license=('GNU GPL')
 options=(!strip libtool)
 source=(
-  "https://mirror.cyberbits.eu/gnu/binutils/binutils-$_binutilsver.tar.bz2"
+  "https://mirror.cyberbits.eu/gnu/binutils/binutils-$_binutilsver.tar.xz"
   "https://mirror.cyberbits.eu/gnu/gcc/gcc-$pkgver/gcc-$pkgver.tar.xz"
+  "https://sourceware.org/ftp/newlib/newlib-$_newlibver.tar.gz"
+  "https://github.com/KallistiOS/KallistiOS/raw/$_koscommit/utils/kos-chain/patches/targets/gcc-$pkgver-kos.diff"
+  "https://github.com/KallistiOS/KallistiOS/raw/$_koscommit/utils/kos-chain/patches/targets/gcc-$pkgver-clang17.diff"
+  "https://github.com/KallistiOS/KallistiOS/raw/$_koscommit/utils/kos-chain/patches/targets/newlib-$_newlibver-kos.diff"
+  "https://github.com/KallistiOS/KallistiOS/archive/$_koscommit.tar.gz"
 )
 sha256sums=(
-  '89f010078b6cf69c23c27897d686055ab89b198dddf819efb0a4f2c38a0b36e6'
-  'e30a6e52d10e1f27ed55104ad233c30bd1e99cfb5ff98ab022dc941edd1b2dd4'
+  '154ab23b60070e8f27013c22977f1129425d67d1e8acd6e13010e617811e4cff'
+  'd308841a511bb830a6100397b0042db24ce11f642dab6ea6ee44842e5325ed50'
+  '6ff27e3bf022666f43f7802255be680eeff722ac181b1725d21e2e8318604ee3'
+  '94a74f1c7b3b469aed067388f597d616d4426a6033ec4a8c657a90b05ce311c0'
+  '35073759da37defdca53f8aa9d9bc4080483b6774547285d30899ed2aa134cf7'
+  '50e4682e8b9ad7817fca9546a235db67cb0a5ecf9a3cad316dc64dda5594a553'
+  '54b6279a8ccef1edc0857a1f311aca9d4ce0c7f5848c2e840bc5090316ede2a6'
 )
-  
 groups=('dc-toolchain')
+
+prepare() {
+  # apply kos gcc patches
+  cd $srcdir/gcc-$pkgver
+  patch -p1 < $srcdir/gcc-$pkgver-kos.diff
+  patch -p1 < $srcdir/gcc-$pkgver-clang17.diff
+
+  # apply kos newlib patch
+  cd $srcdir/newlib-$_newlibver
+  patch -p1 < $srcdir/newlib-$_newlibver-kos.diff
+
+  # gcc-fixup
+  # https://github.com/KallistiOS/KallistiOS/blob/master/utils/kos-chain/scripts/patch.mk
+  cp $srcdir/KallistiOS-$_koscommit/utils/kos-chain/patches/gcc/gthr-kos.h $srcdir/gcc-$pkgver/libgcc/gthr-kos.h
+  cp $srcdir/KallistiOS-$_koscommit/utils/kos-chain/patches/gcc/fake-kos.c $srcdir/gcc-$pkgver/libgcc/config/fake-kos.c
+
+  # newlib-fixup
+  # https://github.com/KallistiOS/KallistiOS/blob/master/utils/kos-chain/scripts/patch.mk
+  mkdir -p $srcdir/newlib-$_newlibver/newlib/libc/machine/arm/sys
+  cp $srcdir/KallistiOS-$_koscommit/include/sys/lock.h $srcdir/newlib-$_newlibver/newlib/libc/machine/arm/sys/lock.h
+  cp $srcdir/KallistiOS-$_koscommit/include/sys/lock.h $srcdir/newlib-$_newlibver/newlib/libc/include/sys/lock.h
+}
 
 build() {
   # arm binutils
+  # https://github.com/KallistiOS/KallistiOS/blob/master/utils/kos-chain/scripts/binutils.mk
   cd $srcdir/binutils-$_binutilsver
   mkdir -p build && cd build
   ../configure \
-    --prefix=$srcdir/host/arm-eabi \
     --target=arm-eabi \
+    --prefix=$srcdir/host/arm-eabi \
+    --disable-werror \
     --quiet \
-    --disable-werror
+    CFLAGS="$CFLAGS -std=gnu17"
   make $MAKEFLAGS
-  make install
-  
-  # arm-gcc
+  make install-strip
+
+  # arm-gcc-pass1
+  # https://github.com/KallistiOS/KallistiOS/blob/master/utils/kos-chain/scripts/gcc-pass1.mk
   cd $srcdir/gcc-$pkgver
   ./contrib/download_prerequisites
   mkdir -p build && cd build
   ../configure \
-    --prefix=$srcdir/host/arm-eabi \
     --target=arm-eabi \
+    --prefix=$srcdir/host/arm-eabi \
+    --with-gnu-as \
+    --with-gnu-ld \
     --without-headers \
     --with-newlib \
     --enable-languages=c \
     --disable-libssp \
-    --disable-tls \
     --enable-checking=release \
-    --with-arch=armv4 \
-    --with-mode=arm \
-    --disable-multilib
+    $_cpu_configure_args \
+    CFLAGS_FOR_TARGET="-mcpu=arm7di -marm" \
+    MAKEINFO=missing \
+    CC="gcc -std=gnu17" \
+    CXX="g++ -std=gnu++14"
   make $MAKEFLAGS
+  make install-strip
+
+  # arm-newlib
+  # https://github.com/KallistiOS/KallistiOS/blob/master/utils/kos-chain/scripts/newlib.mk
+  export PATH=$PATH:$srcdir/host/arm-eabi/bin
+  cd $srcdir/newlib-$_newlibver
+  mkdir -p build && cd build
+  ../configure \
+    --disable-newlib-supplied-syscalls \
+    --target=arm-eabi \
+    --prefix=$srcdir/host/arm-eabi \
+    $_cpu_configure_args \
+    --enable-newlib-io-c99-formats \
+    CFLAGS_FOR_TARGET="-mcpu=arm7di -O2 -g" \
+    CC_FOR_TARGET=arm-eabi-gcc
+  make --quiet $MAKEFLAGS
   make install
+
+  # arm-gcc-pass2
+  # https://github.com/KallistiOS/KallistiOS/blob/master/utils/kos-chain/scripts/gcc-pass2.mk
+  cd $srcdir/gcc-$pkgver
+  rm -rf build && mkdir build && cd build
+  ../configure \
+    --target=arm-eabi \
+    --prefix=$srcdir/host/arm-eabi \
+    --with-gnu-as \
+    --with-gnu-ld \
+    --with-newlib \
+    --disable-libssp \
+    --enable-threads=single \
+    --enable-languages=c \
+    --enable-checking=release \
+    $_cpu_configure_args \
+    CFLAGS_FOR_TARGET="-mcpu=arm7di -marm" \
+    MAKEINFO=missing \
+    CC="gcc -std=gnu17" \
+    CXX="g++ -std=gnu++14"
+  make $MAKEFLAGS
+  make install-strip
 }
 
 package() {
   # fix prefix
   find ${srcdir}/host -type f -exec grep -I -q . {} \; -print | xargs sed -i "s|${srcdir}|/opt/pacbrew/dc|g"
-  
+
   # "install"
   install -d $pkgdir/opt/pacbrew/dc
   mv ${srcdir}/host $pkgdir/opt/pacbrew/dc
