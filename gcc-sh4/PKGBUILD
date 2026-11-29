@@ -6,6 +6,8 @@ _koscommit=9926b70aeafc8398675caef98813f10d15d8a329
 _binutilsver=2.45.1
 _newlibver=4.6.0.20260123
 _gccver=15.2.0
+# https://github.com/KallistiOS/KallistiOS/blob/master/utils/kos-chain/profiles/gdb.mk
+_gdbver=17.1
 
 _cpu_configure_args="\
   --with-multilib-list=m4-single,m4-single-only \
@@ -14,6 +16,11 @@ _cpu_configure_args="\
 
 _binutils_extra_configure_args="\
   --disable-nls"
+
+_gdb_extra_configure_args="\
+  --disable-nls \
+  --with-python=no \
+  --with-expat"
 
 _newlib_extra_configure_args="\
   --enable-newlib-io-c99-formats"
@@ -28,8 +35,8 @@ _gcc_pass2_configure_args="\
 
 pkgname=dc-gcc-sh4
 pkgver=$_gccver
-pkgrel=2
-pkgdesc='gcc (sh4) for the sega dreamcast'
+pkgrel=3
+pkgdesc='gcc, binutils, newlib and gdb (sh4) for the sega dreamcast'
 arch=('any')
 url='https://mirror.cyberbits.eu/gnu/gcc/'
 license=('GNU GPL')
@@ -38,6 +45,7 @@ source=(
   "https://mirror.cyberbits.eu/gnu/binutils/binutils-$_binutilsver.tar.xz"
   "https://mirror.cyberbits.eu/gnu/gcc/gcc-$pkgver/gcc-$pkgver.tar.xz"
   "https://sourceware.org/ftp/newlib/newlib-$_newlibver.tar.gz"
+  "https://mirror.cyberbits.eu/gnu/gdb/gdb-$_gdbver.tar.xz"
   "https://github.com/KallistiOS/KallistiOS/raw/$_koscommit/utils/kos-chain/patches/targets/gcc-$pkgver-kos.diff"
   "https://github.com/KallistiOS/KallistiOS/raw/$_koscommit/utils/kos-chain/patches/targets/newlib-$_newlibver-kos.diff"
   "https://github.com/KallistiOS/KallistiOS/archive/$_koscommit.tar.gz"
@@ -47,12 +55,15 @@ sha256sums=(
   '5fe101e6fe9d18fdec95962d81ed670fdee5f37e3f48f0bef87bddf862513aa5'
   '438fd996826b0c82485a29da03a72d71d6e3541a83ec702df4271f6fe025d24e'
   '6ff27e3bf022666f43f7802255be680eeff722ac181b1725d21e2e8318604ee3'
+  '14996f5f74c9f68f5a543fdc45bca7800207f91f92aeea6c2e791822c7c6d876'
   '14b136662de1a1f85373b17afc7907d25a69ace70cc289fcf392c4fc51c4806e'
   '50e4682e8b9ad7817fca9546a235db67cb0a5ecf9a3cad316dc64dda5594a553'
   '54b6279a8ccef1edc0857a1f311aca9d4ce0c7f5848c2e840bc5090316ede2a6'
   '7e7522941b2899220ab332309f7c37b2abf42582e354658f1d7ee15cb68e3641'
 )
 groups=('dc-toolchain')
+# gdb host libs (linked statically)
+makedepends=('gmp' 'mpfr' 'expat' 'ncurses')
 
 prepare() {
   # apply kos gcc patch
@@ -171,6 +182,30 @@ build() {
 
   # sh4-newlib-fixup (cleanup)
   rm -f $newlib_inc/kos
+
+  # sh4-gdb
+  # https://github.com/KallistiOS/KallistiOS/blob/master/utils/kos-chain/scripts/gdb.mk
+  # link gmp, mpfr and expat statically (a lib dir with only the static libs),
+  # so sh-elf-gdb only needs common host libs (libc, libstdc++, ncurses, zstd)
+  local gdb_static=$srcdir/gdb-static-libs
+  mkdir -p $gdb_static/lib
+  for l in gmp mpfr expat; do
+    ln -sf $(gcc -print-file-name=lib$l.a) $gdb_static/lib/lib$l.a
+  done
+  cd $srcdir/gdb-$_gdbver
+  mkdir -p build && cd build
+  ../configure \
+    --target=sh-elf \
+    --prefix=$srcdir/host/sh-elf \
+    --disable-werror \
+    --with-gmp-lib=$gdb_static/lib \
+    --with-mpfr-lib=$gdb_static/lib \
+    --with-libexpat-prefix=$gdb_static \
+    $_gdb_extra_configure_args \
+    CFLAGS="$CFLAGS -Wno-error=incompatible-pointer-types"
+  make $MAKEFLAGS
+  # only install gdb and the sh simulator (bfd, opcodes... are installed by binutils)
+  make install-strip-gdb install-strip-sim
 }
 
 package() {
