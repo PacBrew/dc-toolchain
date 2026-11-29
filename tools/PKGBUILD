@@ -1,0 +1,66 @@
+# Maintainer: cpasjuste <cpasjuste@gmail.com>
+
+_dcloadipcommit=91724ed0ace4e0e57646f4c6f156f6a52f1ca495
+_dcloadsercommit=b11ac503fc66982f1af5b509e6d8b71f7bae0c78
+
+# kos host utils (built by dc-kos), exposed in DC_PREFIX_BIN
+_kosutils=(bin2c bincnv dcbumpgen genromfs kmgenc makeip pvrtex scramble vqenc wav2adpcm)
+
+pkgname=dc-tools
+pkgver=1
+pkgrel=1
+pkgdesc='dreamcast host tools: dcload-ip / dcload-serial (dc-tool-ip, dc-tool-ser) and kos utils'
+arch=('any')
+url='https://github.com/KallistiOS'
+license=('GPL')
+# !buildflags: don't leak makepkg host flags into dcload target (sh4) build
+options=(!buildflags)
+source=(
+  "dcload-ip-$_dcloadipcommit.tar.gz::https://github.com/KallistiOS/dcload-ip/archive/$_dcloadipcommit.tar.gz"
+  "dcload-serial-$_dcloadsercommit.tar.gz::https://github.com/KallistiOS/dcload-serial/archive/$_dcloadsercommit.tar.gz"
+)
+sha256sums=(
+  '043a90f134f404f95956c698d5b8a3730caf98f7a6a6493fd2c366d757e1c1b3'
+  '41f03bec8355154d9a2e32ed759669cea73790c68d96edf9a3e7a0c010bd127a'
+)
+depends=('dc-kos')
+# libelf: dc-tool links to host libelf.so.1 (not in depends, like kos utils with libpng, for non arch hosts)
+makedepends=('libelf')
+groups=('dc-toolchain')
+
+build() {
+  source /opt/pacbrew/dc/environ.sh
+
+  # dcload-ip
+  cd $srcdir/dcload-ip-$_dcloadipcommit
+  make HOSTCFLAGS="-O2" HOSTLDFLAGS="" $MAKEFLAGS
+  make -C make-cd MAKEIP="${KOS_BASE}/utils/makeip/makeip" IP.BIN
+
+  # dcload-serial
+  cd $srcdir/dcload-serial-$_dcloadsercommit
+  make HOSTCFLAGS="-O2" HOSTLDFLAGS="" $MAKEFLAGS
+}
+
+package() {
+  source /opt/pacbrew/dc/dc-env
+
+  install -d ${pkgdir}${DC_PREFIX_BIN}
+
+  # dcload host tools ("dc-tool" is used by kos as KOS_LOADER, default to dcload-ip)
+  install -m755 $srcdir/dcload-ip-$_dcloadipcommit/host-src/tool/dc-tool-ip ${pkgdir}${DC_PREFIX_BIN}
+  install -m755 $srcdir/dcload-serial-$_dcloadsercommit/host-src/tool/dc-tool-ser ${pkgdir}${DC_PREFIX_BIN}
+  ln -s dc-tool-ip ${pkgdir}${DC_PREFIX_BIN}/dc-tool
+
+  # dcload target binaries (to burn on a cd for the dreamcast)
+  for _d in ip serial; do
+    if [ $_d = ip ]; then _src=$srcdir/dcload-ip-$_dcloadipcommit; else _src=$srcdir/dcload-serial-$_dcloadsercommit; fi
+    install -d ${pkgdir}${DC_PREFIX_SHARE}/dcload-$_d
+    install -m644 $_src/target-src/1st_read/1st_read.bin $_src/make-cd/IP.BIN \
+      $_src/README.md ${pkgdir}${DC_PREFIX_SHARE}/dcload-$_d
+  done
+
+  # kos utils
+  for _u in "${_kosutils[@]}"; do
+    ln -s ${KOS_BASE}/utils/$_u/$_u ${pkgdir}${DC_PREFIX_BIN}/$_u
+  done
+}
