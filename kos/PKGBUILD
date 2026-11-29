@@ -4,7 +4,7 @@ _koscommit=9926b70aeafc8398675caef98813f10d15d8a329
 
 pkgname=dc-kos
 pkgver=4
-pkgrel=3
+pkgrel=4
 pkgdesc='KOS is an unofficial development environment for the SEGA Dreamcast game console.'
 arch=('any')
 url='https://github.com/KallistiOS/KallistiOS'
@@ -13,11 +13,11 @@ license=('MIT')
 options=(!strip libtool !buildflags)
 source=(
   "https://github.com/KallistiOS/KallistiOS/archive/$_koscommit.tar.gz"
-  "g1ata-pio-write-drq.patch"
+  "g1ata-pio-write.patch"
 )
 sha256sums=(
   '54b6279a8ccef1edc0857a1f311aca9d4ce0c7f5848c2e840bc5090316ede2a6'
-  '5bf58c4f1bfaf31bb1ef6e89834cfca3869cc5f706d6a1b373df083ea986a328'
+  '766dfa61ed2d38d28e15c2e520440e40fe2a2d30a3eebe2fc3dbbe37487dd285'
 )
 depends=('dc-environment')
 groups=('dc-toolchain')
@@ -26,9 +26,9 @@ makedepends=('libpng' 'libjpeg-turbo')
 prepare() {
   cd $srcdir/KallistiOS-$_koscommit
 
-  # g1ata: wait for DRQ before sending each sector in PIO writes
-  # (multi-sector PIO writes hang otherwise)
-  patch -Np1 -i "$srcdir/g1ata-pio-write-drq.patch"
+  # g1ata: fix multi-sector PIO writes hang (ata 400ns pause after command/data,
+  # wait for DRQ before sending each sector)
+  patch -Np1 -i "$srcdir/g1ata-pio-write.patch"
 }
 
 build() {
