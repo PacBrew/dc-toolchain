@@ -25,17 +25,21 @@ _gdb_extra_configure_args="\
 _newlib_extra_configure_args="\
   --enable-newlib-io-c99-formats"
 
+# --without-zstd: always use zlib for lto compression, whatever the build host has
+# (zstd lto objects can't be read by a zlib-only gcc, and the other way around)
 _gcc_pass1_configure_args="\
   --enable-languages=c \
-  --disable-nls"
+  --disable-nls \
+  --without-zstd"
 
 _gcc_pass2_configure_args="\
   --enable-languages=c,c++,objc,obj-c++ \
-  --disable-nls"
+  --disable-nls \
+  --without-zstd"
 
 pkgname=dc-gcc-sh4
 pkgver=$_gccver
-pkgrel=3
+pkgrel=4
 pkgdesc='gcc, binutils, newlib and gdb (sh4) for the sega dreamcast'
 arch=('any')
 url='https://mirror.cyberbits.eu/gnu/gcc/'
