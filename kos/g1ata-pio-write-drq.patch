@@ -1,0 +1,58 @@
+--- a/kernel/arch/dreamcast/hardware/g1ata.c
++++ b/kernel/arch/dreamcast/hardware/g1ata.c
+@@ -531,8 +531,17 @@
+                 s = 1;
+             }
+ 
+-            /* Wait for the device to signal it is ready. */
+-            g1_ata_wait_nbsy();
++            /* Wait for the device to request the sector data. Waiting for BSY
++               to be cleared is not enough: right after the previous sector,
++               the device may not have asserted BSY yet. */
++            if(g1_ata_wait_drq()) {
++                dbglog(DBG_KDEBUG, "g1_ata_write_chs: error writing CHS "
++                       "%d/%d/%d of device: %02x\n", (int)c, (int)h, (int)s,
++                       IN8(G1_ATA_ALTSTATUS));
++                errno = EIO;
++                rv = -1;
++                goto out;
++            }
+ 
+             /* Send the data! */
+             for(j = 0; j < 256; ++j) {
+@@ -548,6 +557,7 @@
+ 
+     rv = 0;
+ 
++out:
+     g1_ata_mutex_unlock();
+ 
+     return rv;
+@@ -807,13 +817,25 @@
+         /* Write out the number of sectors we want and the LBA. */
+         g1_ata_set_sector_and_count(sector, nsects, lba28);
+ 
++        /* Wait until the drive is ready to accept the command. */
++        g1_ata_wait_nbsy();
++        g1_ata_wait_drdy();
++
+         /* Write out the command to the device. */
+         OUT8(G1_ATA_COMMAND_REG, cmd);
+ 
+         /* Now, send the drive each sector. */
+         for(i = 0; i < nsects; ++i, ++sector) {
+-            /* Wait for the device to signal it is ready. */
+-            g1_ata_wait_nbsy();
++            /* Wait for the device to request the sector data. Waiting for BSY
++               to be cleared is not enough: right after the previous sector,
++               the device may not have asserted BSY yet. */
++            if(g1_ata_wait_drq()) {
++                dbglog(DBG_KDEBUG, "g1_ata_write_lba: error writing sector %d "
++                       "of device: %02x\n", (int)sector, IN8(G1_ATA_ALTSTATUS));
++                g1_ata_mutex_unlock();
++                errno = EIO;
++                return -1;
++            }
+ 
+             /* Send the data! */
+             for(j = 0; j < 256; ++j) {
